@@ -92,3 +92,6 @@ input[type=color]{display:block;width:100%;height:50px;padding:4px;border:1px so
 .toc{display:grid;gap:7px;margin:16px 0}.toc button{text-align:left;padding:11px 14px;line-height:1.3;min-width:0}.toc.num{grid-template-columns:repeat(6,1fr)}.toc.num button{text-align:center;padding:0;min-height:46px}.toc .done{background:color-mix(in srgb,var(--main) 30%,var(--card))}.toc .here{border:2px solid var(--sun)}
 .old p{font-family:Georgia,serif;font-size:1.1rem;line-height:1.7}
 .hero.tall .heroin h1{font-size:clamp(1.5rem,7.4vw,2.2rem);line-height:1.08;text-wrap:balance}.hero.tall .heroin>div:first-child{flex:1}.hero.tall .ring{flex:none}
+.nexth{display:flex;align-items:center;gap:14px;padding:8px 0}.calm{font-size:1.25rem;text-align:center;margin:34px 0}
+.part{scroll-margin-top:14px}.part>summary{font-weight:700;font-size:1.22rem;line-height:1.3;padding:16px 0}.part>.btn,.part>button{margin:4px 0 20px}.part+button{margin-top:18px}
+details.dorow>summary{color:var(--ink);font-size:1rem;line-height:1.45;list-style-position:outside;margin-left:18px;padding:10px 0}

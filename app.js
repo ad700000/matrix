@@ -128,7 +128,8 @@ function vFood(){const F=S.pack&&S.pack.food,d=today(),f=S.food[d]||{ticks:{},no
   return out}
 function vMore(){const go=(t,i,n,w)=>el('button',{type:'button',className:'tile',on:{click:()=>show(t)}},icon(i),el('span',{},el('b',{textContent:n}),el('small',{textContent:w})));
   return[hero('more','More'),go('library',3,'Books','Champions, men, love, sales and whole books'),go('plan',18,'Tasks','Your week and your ideas'),go('health',4,'Sleep and calm','Sleep log, meditation, how you feel'),go('matrix',24,'Matrix','Your profile, your plan and your answers'),go('review',20,'Review','Your 28 days, reminders, backup and updates'),go('design',26,'Make it yours','Colours, pictures and the bottom bar'),
-   ...NAV.filter(k=>!(ui().nav||NAV).includes(k)).map(k=>go(k,TABS[k][1],TABS[k][0],'Not on your bottom bar'))]}
+   ...NAV.filter(k=>!(ui().nav||NAV).includes(k)).map(k=>go(k,TABS[k][1],TABS[k][0],'Not on your bottom bar')),credits()]}
+function credits(){const p=el('p',{className:'soft',style:'white-space:pre-line;overflow-wrap:anywhere'}),d=el('details',{},el('summary',{textContent:'Who took the photos'}),p);d.addEventListener('toggle',async()=>{if(d.open&&!p.textContent)try{p.textContent=await(await fetch('credits.txt')).text()+(S.pack&&str(S.pack.credits)?S.pack.credits:'')}catch(e){p.textContent='Could not open the list.'}});return d}
 function show(t,a=null,push=true){if(push&&(t!==tab||a!==arg))history.pushState({t,a},'');tab=t;arg=a;editing=String(editing).startsWith('hn')?editing:null;sure=null;enter=true;view.replaceChildren();render();scrollTo(0,0)}
 history.replaceState({t:'today',a:null},'');addEventListener('popstate',e=>{if(e.state&&e.state.t){if(runOpen)closeRun();show(e.state.t,e.state.a,false)}});
 
@@ -144,11 +145,20 @@ function vReminders(){const L=rems();return el('details',{},el('summary',{textCo
   btn('Add a reminder',()=>{L.push(['','12:00']);save();render()}))}
 
 /* ---------- screens ---------- */
+let whole=false;// Today opens calm: three things. The rest is one tap away.
 function vToday(){const d=today(),steps=stepsFor(d),ts=tasksFor(d),hs=habitsFor(d),n=steps.filter(s=>doneOn(d,s.id)).length+ts.filter(t=>taskDone(t,d)).length+hs.filter(h=>hDone(h,d)).length,all=steps.length+ts.length+hs.length,out=[],hr=new Date().getHours(),name=ui().name||S.pack&&str(S.pack.name)&&S.pack.name||'';
   out.push(hero('today',(hr<5?'Still up':hr<12?'Good morning':hr<18?'Good afternoon':'Good evening')+(name?', '+name:''),nice(d),all?ring(n/all,'day'+d,Math.round(n/all*100)+'%',n+' of '+all+' done'):null));
+  const Q=S.pack&&S.pack.quotes||[];if(Q.length){const q=Q[((diff(d,'2027-01-01')%Q.length)+Q.length)%Q.length];out.push(el('figure',{},el('blockquote',{textContent:q.text}),el('figcaption',{textContent:q.by})))}
   if(all&&n===all&&!S.party[d]){S.party={[d]:1};save();soon(celebrate);say('Everything is done. Now enjoy your evening.')}
   if(!S.pack)out.push(el('div',{className:'card'},el('p',{textContent:'Load your private file to add your profile, matrix and daily steps. It stays on this phone.'}),btn('Load my file',()=>$('#file').click(),'main')));
-  const Q=S.pack&&S.pack.quotes||[];if(Q.length){const q=Q[((diff(d,'2027-01-01')%Q.length)+Q.length)%Q.length];out.push(el('figure',{},el('blockquote',{textContent:q.text}),el('figcaption',{textContent:q.by})))}
+  if(!whole){const next=[...steps.filter(s=>!doneOn(d,s.id)).map(s=>stepRow(s,d)),...ts.filter(t=>!taskDone(t,d)).map(t=>taskRow(t,d)),...hs.filter(h=>!hDone(h,d)).map(h=>el('div',{className:'nexth'},hButton(h),el('span',{textContent:h.title})))],more=next.length-3;
+    if(next.length)out.push(el('h2',{textContent:n?'Next':'Start here'}),el('div',{className:'card'},...next.slice(0,3)));else if(all)out.push(el('p',{className:'calm',textContent:'That was everything. Now rest.'}));
+    if(editing==='new')out.push(taskForm({date:d}));
+    out.push(el('div',{className:'btns'},btn(more>0?'Whole day, '+more+' more':'Whole day',()=>{whole=true;render();scrollTo(0,0)},'main'),editing!=='new'&&btn('Add a task',()=>{editing='new';render()})));
+    const bw=(S.pack&&S.pack.library||[]).find(c=>c.id==='before');if(bw)out.push(chCard(bw));
+    const l=lastRead();if(l)out.push(el('button',{type:'button',className:'chap',on:{click:()=>show(ui().last.t,ui().last.a)}},icon(l[0]),el('span',{},el('small',{textContent:'Carry on reading'}),el('b',{textContent:l[1]}),el('small',{textContent:l[2]}))));else if(S.pack)out.push(el('button',{type:'button',className:'chap',on:{click:()=>show('library')}},icon(3),el('span',{},el('b',{textContent:'Books'}),el('small',{textContent:'Pick one chapter for tonight'}))));
+    return out}
+  out.push(btn('Show less',()=>{whole=false;render();scrollTo(0,0)},'back'));
   out.push(el('div',{className:'short'},...[['library',3,'Books'],['plan',18,'Tasks'],['health',4,'Sleep'],['matrix',24,'Matrix']].map(([k,i,t])=>el('button',{type:'button',on:{click:()=>show(k)}},icon(i),t))));
   if(hs.length)out.push(el('h2',{textContent:'Habits'}),el('div',{className:'hstrip'},...hs.map(h=>el('div',{},hButton(h),h.title+(h.goal>1?' '+hGot(h,d)+'/'+h.goal:'')))));
   if(S.pack&&!isSmall(d)&&missed(add(d,-1)))out.push(el('div',{className:'card'},el('p',{textContent:"Yesterday didn't count, and that's okay. Just don't miss two in a row. Today can be a small day."}),btn('Make today small',()=>{S.small[d]=true;save();render()},'main')));
@@ -207,7 +217,7 @@ function goodPack(p){return p&&p.type==='matrix-pack'&&Array.isArray(p.steps)&&A
 const goodPlan=p=>!!p&&p.type==='matrix-plan'&&Array.isArray(p.steps)&&p.steps.length>0&&p.steps.length<31&&p.steps.every(s=>s&&/^[a-z0-9]{1,20}$/.test(s.id)&&str(s.title)&&(s.week===undefined||Number.isInteger(s.week)))&&new Set(p.steps.map(s=>s.id)).size===p.steps.length;
 let waiting=null;
 $('#file').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text())}catch(x){return say('That file could not be read.')}
-  if(goodPack(j)){if(j.books){if(goodBooks(j.books))saveBooks(j.books);delete j.books}S.pack=j;(Array.isArray(j.answers)?j.answers:[]).forEach((a,i)=>{if(str(a)&&!S.notes['q'+i])S.notes['q'+i]=a});
+  if(goodPack(j)){if(j.books){if(goodBooks(j.books))saveBooks(j.books);delete j.books}if(goodPhoto(j.faces)){PH.faces=j.faces;savePhotos();facesOn()}delete j.faces;S.pack=j;(Array.isArray(j.answers)?j.answers:[]).forEach((a,i)=>{if(str(a)&&!S.notes['q'+i])S.notes['q'+i]=a});
     for(const t of Array.isArray(j.tasks)?j.tasks:[])if(t&&str(t.id)&&str(t.title)&&!S.seeded[t.id]){S.seeded[t.id]=1;S.tasks.push({id:t.id,title:t.title,date:/^\d{4}-\d\d-\d\d$/.test(t.date)?t.date:null,time:'',note:str(t.note)?t.note:'',repeat:'none'})}
     for(const h of j.habits||[])if(!S.seeded['h_'+h.id]){S.seeded['h_'+h.id]=1;S.habits.push(newHabit(h.title,h.icon,{...h,from:today()}))}
     if(save()){show('today');say('Your file is loaded.')}return}
@@ -216,10 +226,10 @@ $('#file').addEventListener('change',async e=>{const f=e.target.files[0];e.targe
   say('That is not a Matrix file.')});
 
 function render(){const y=scrollY;let v;
-  if(waiting)v=[el('h1',{textContent:'Restore this backup?'}),el('p',{textContent:'It replaces everything in the app on this phone.'}),el('div',{className:'btns'},btn('Replace everything',()=>{PH={};for(const k in waiting.photos_||{})if(goodPhoto(waiting.photos_[k]))PH[k]=waiting.photos_[k];delete waiting.photos_;if(waiting.books_&&waiting.books_.length)saveBooks(waiting.books_);delete waiting.books_;S=Object.assign(fresh(),waiting);waiting=null;savePhotos();save();applyLook();buildNav();render();say('Backup restored.')},'main'),btn('Cancel',()=>{waiting=null;render()}))];
+  if(waiting)v=[el('h1',{textContent:'Restore this backup?'}),el('p',{textContent:'It replaces everything in the app on this phone.'}),el('div',{className:'btns'},btn('Replace everything',()=>{PH={};for(const k in waiting.photos_||{})if(goodPhoto(waiting.photos_[k]))PH[k]=waiting.photos_[k];delete waiting.photos_;if(waiting.books_&&waiting.books_.length)saveBooks(waiting.books_);delete waiting.books_;S=Object.assign(fresh(),waiting);waiting=null;savePhotos();facesOn();save();applyLook();buildNav();render();say('Backup restored.')},'main'),btn('Cancel',()=>{waiting=null;render()}))];
   else v={today:vToday,plan:vPlan,health:vHealth,workout:vWorkout,food:vFood,more:vMore,matrix:vMatrix,review:vReview,habits:vHabits,habit:vHabit,hform:vHForm,love:vLove,library:vLibrary,chapter:vChapter,shelf:vShelf,book:vBook,page:vPage,design:vDesign}[tab]();
   const strip=view.querySelector('.hstrip'),sx=strip?strip.scrollLeft:0,open=[...view.querySelectorAll('details')].map(x=>x.open);
-  view.replaceChildren(...v.filter(Boolean));view.querySelectorAll('details').forEach((x,i)=>x.open=!!open[i]);
+  view.replaceChildren(...v.filter(Boolean));if(!enter)view.querySelectorAll('details').forEach((x,i)=>x.open=!!open[i]);
   const s2=view.querySelector('.hstrip');if(s2)s2.scrollLeft=sx;view.classList.toggle('now',enter);const he=view.querySelector('.hero');if(he)he.classList.toggle('now',enter);enter=false;
   const L=ui().nav||NAV,home=L.includes(tab)?tab:{habit:'habits',hform:'habits',chapter:'library',shelf:'library',book:'library',page:'library'}[tab]||'more',cur=L.includes(home)?home:'more';
   document.querySelectorAll('nav button').forEach(b=>b.dataset.tab===cur?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
