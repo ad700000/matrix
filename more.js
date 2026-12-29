@@ -7,12 +7,30 @@ const picDb=()=>new Promise((ok,no)=>{const r=indexedDB.open('matrix',1);r.onupg
 async function picsOn(){try{const d=await picDb(),t=d.transaction('pics'),s=t.objectStore('pics'),k=s.getAllKeys(),v=s.getAll();await new Promise((ok,no)=>{t.oncomplete=ok;t.onerror=no});for(const u of Object.values(PICS))URL.revokeObjectURL(u);PICS={};k.result.forEach((n,i)=>PICS[n]=URL.createObjectURL(v.result[i]));d.close()}catch(e){}}
 const goodPics=p=>!!p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length<400&&Object.entries(p).every(([k,v])=>/^[a-z][a-z0-9-]{1,40}$/.test(k)&&goodPhoto(v));
 async function picsIn(p){const B=Object.entries(p).map(([k,v])=>{const [a,b]=v.split(','),s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return[k,new Blob([u],{type:a.slice(5).split(';')[0]})]});
-  const d=await picDb(),t=d.transaction('pics','readwrite'),s=t.objectStore('pics');s.clear();for(const [k,b] of B)s.put(b,k);await new Promise((ok,no)=>{t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});d.close();await picsOn()}
+  const d=await picDb(),t=d.transaction('pics','readwrite'),s=t.objectStore('pics');s.delete(IDBKeyRange.bound('a','n\uffff'));s.delete(IDBKeyRange.bound('p','z\uffff'));for(const [k,b] of B)if(!k.startsWith('o-'))s.put(b,k);await new Promise((ok,no)=>{t.oncomplete=ok;t.onerror=()=>no(t.error);t.onabort=()=>no(t.error)});d.close();await picsOn()}
 const bg=n=>PICS[n]?'background-image:url("'+PICS[n]+'")':'', ph=(n,c='')=>PICS[n]?el('div',{className:'ph '+c,style:bg(n)}):null;
 const arr=(a,f)=>Array.isArray(a)&&a.every(f), num=Number.isFinite;
 const goodMore=p=>(!p.gym||(str(p.gym.note)&&p.gym.moves&&Object.values(p.gym.moves).every(m=>m&&[m.name,m.pic,m.target,m.how,m.tip].every(str)&&num(m.rest))&&arr(p.gym.parts,x=>x&&[x.id,x.name,x.pic,x.line].every(str)&&arr(x.moves,k=>k in p.gym.moves))&&arr(p.gym.days,x=>x&&[x.id,x.name,x.time].every(str)&&arr(x.moves,k=>k in p.gym.moves))&&arr(p.gym.read,x=>arr(x,str))&&arr(p.gym.quotes,q=>q&&str(q.text)&&str(q.by))))
   &&(!p.recipes||arr(p.recipes,r=>r&&[r.id,r.title,r.group,r.level,r.line,r.tip,r.pic].every(str)&&[r.mins,r.serves,r.protein,r.kcal].every(num)&&arr(r.steps,str)&&arr(r.ing,i=>Array.isArray(i)&&(i[0]===null||num(i[0]))&&str(i[1])&&str(i[2]))))
-  &&(!p.basics||arr(p.basics,b=>arr(b,str)))&&(!p.dream||arr(p.dream,x=>x&&[x.id,x.pic,x.when,x.title,x.line].every(str)))&&(!p.quiz||arr(p.quiz,q=>q&&[q.q,q.a,q.why].every(str)))&&[p.wall,p.principles].every(a=>!a||arr(a,str));
+  &&(!p.basics||arr(p.basics,b=>arr(b,str)))&&(!p.dream||arr(p.dream,x=>x&&[x.id,x.pic,x.when,x.title,x.line].every(str)))&&(!p.quiz||arr(p.quiz,q=>q&&[q.q,q.a,q.why].every(str)))&&(!p.alts||(typeof p.alts==='object'&&Object.values(p.alts).every(a=>arr(a,str))))&&[p.wall,p.principles].every(a=>!a||arr(a,str));
+
+/* ---------- choosing pictures ---------- */
+const picName=k=>TABS[k]?TABS[k][0]:'Shelf: '+SHELF.find(x=>'s-'+x[0]===k)[1];
+function vPics(){const k=PICFOR[arg]?arg:'today',u=ui(),v=(u.photos||{})[k],set=(x,t)=>{u.photos={...u.photos};if(x)u.photos[k]=x;else delete u.photos[k];save();render();say(t||'Changed.')};
+  const cell=(url,on,f,n)=>el('button',{type:'button','aria-label':n||'Use this picture','aria-pressed':String(on),style:'background-image:url("'+url+'")',on:{click:f}}),file=n=>cell(PICS[n],v==='f:'+n||(!v&&n==='h-'+k),()=>set(n==='h-'+k?'':'f:'+n)),grid=L=>el('div',{className:'pics'},...L);
+  const T=k==='today',near=T?['morning','day','evening','night'].flatMap(p=>altsOf('today-'+p)):[...(PICS['h-'+k]?['h-'+k]:[]),...altsOf(k)],mine=Object.keys(PICS).filter(n=>n.startsWith('o-')).reverse(),sets=Object.keys(S.pack&&S.pack.alts||{}).filter(n=>/^[A-Z]/.test(n)&&altsOf(n).length),rest=Object.keys(PICS).filter(n=>/^[chl]-/.test(n)&&n!=='l-wall');
+  return[hero(k,picName(k),'Pick a picture'),btn('Back',()=>history.back(),'back'),
+   (T||near.length>1)&&btn(T?'Follow the time of day'+(!v?' (on now)':''):'A new one every day'+(v==='mix'?' (on now)':''),()=>set(T?'':'mix',T?'It changes for the morning, the day, the evening and the night.':'You get the next one tomorrow.'),(T?!v:v==='mix')?'main wide':'wide'),
+   el('h2',{textContent:'Your own'}),mine.length&&grid(mine.map(file)),el('div',{className:'btns'},btn('Add a photo from my phone',()=>ownPhoto(k),'main'),str(v)&&v.startsWith('f:o-')&&confirmBtn('ownpic','Delete this photo','Tap again to delete',async()=>{if(await picPut(v.slice(2),null))set('','Deleted.')})),
+   near.length&&el('h2',{textContent:'For this page'}),near.length&&grid(near.map(file)),
+   sets.length&&el('h2',{textContent:'Collections'}),...sets.map(n=>fold('set'+n,n,altsOf(n).length+' pictures',grid(altsOf(n).map(file)))),
+   fold('firstpics','The first ones',Object.keys(PIC).length+' pictures',grid(Object.entries(PIC).map(([p,n])=>cell('h-'+p+'.webp',v===p||(!v&&!T&&!PICS['h-'+k]&&PICFOR[k]===p),()=>set(p,n+'.'),n)))),
+   rest.length&&fold('allpics','From your chapters and dream life',rest.length+' pictures',grid(rest.map(file)))].filter(Boolean)}
+async function picPut(n,b){try{const d=await picDb(),t=d.transaction('pics','readwrite'),s=t.objectStore('pics');b?s.put(b,n):s.delete(n);await new Promise((ok,no)=>{t.oncomplete=ok;t.onerror=t.onabort=()=>no(t.error)});d.close();await picsOn();return true}catch(e){say('Your phone had no room for that picture.');return false}}
+function ownPhoto(k){const i=el('input',{type:'file',accept:'image/*'});i.addEventListener('change',()=>{const f=i.files[0];if(f)usePhoto(k,f)});i.click()}
+function usePhoto(k,f){const r=new FileReader();r.onerror=()=>say('That picture could not be opened.');r.onload=()=>{const m=new Image();m.onerror=()=>say('That picture could not be opened.');m.onload=()=>{const s=Math.min(1,1600/Math.max(m.width,m.height)),c=el('canvas',{width:Math.round(m.width*s),height:Math.round(m.height*s)});c.getContext('2d').drawImage(m,0,0,c.width,c.height);
+    c.toBlob(async b=>{const n='o-'+Date.now().toString(36);if(b&&await picPut(n,b)){ui().photos={...ui().photos,[k]:'f:'+n};save();render();say('Your photo is in place.')}},'image/jpeg',.86)};m.src=r.result};r.readAsDataURL(f)}
+let sky=null;setInterval(()=>{const p=partOf();if(sky&&p!==sky&&tab==='today'&&!editing&&!runOpen)render();sky=p},30000);
 
 /* ---------- headings that open with a tap ---------- */
 const FOLD=new Set();
@@ -45,6 +63,7 @@ function vWorkout(){const d=today(),g=GY();
   if(S.gym&&S.gym.d===d&&S.gym.i<S.gym.list.length)out.push(btn('Carry on: '+S.gym.name+', '+(S.gym.i+1)+' of '+S.gym.list.length,()=>runGym(),'main wide'));
   if(g.quotes.length)out.push(quote(g.quotes[motto%g.quotes.length]));
   const seq=g.days.filter(x=>x.id!=='easy'),lastId=Object.keys(S.work).sort().reverse().map(x=>S.work[x].id).find(i=>seq.some(x=>x.id===i)),nx=seq[(seq.findIndex(x=>x.id===lastId)+1)%seq.length];
+  out.push(fuel('gym'));
   out.push(el('h2',{textContent:'Train'}),el('div',{className:'cards'},...g.days.map(x=>el('button',{type:'button',className:'pcard short2',on:{click:()=>show('gday',x.id)}},el('span',{className:'ph',style:bg({push:'m-chest',pull:'m-back',frame:'m-biceps'}[x.id]||'g-pinch')}),el('span',{className:'in'},el('b',{textContent:x.name}),el('small',{textContent:(x===nx?'Next for you · ':'')+x.time}))))));
   out.push(el('h2',{textContent:'Body parts'}),el('p',{className:'soft',textContent:'The ring fills with your sets this week. Tap the picture to train it, or the name to see how.'}),el('div',{className:'card'},...g.parts.map(p=>partRow(p))));
   out.push(fold('phys','Your stretches',S.physio.length?phn+' of '+S.physio.length+' today':'Add the ones from your physio',st),measures(),
@@ -53,7 +72,7 @@ function vWorkout(){const d=today(),g=GY();
 function partRow(p){const d=today(),m=monday(d),n=weekSets(p,m),G=goalOf(p),l=Object.keys(S.work).filter(x=>partSets(p,x)).sort().pop();
   return el('div',{className:'hrow'},el('button',{type:'button',className:'hbtn'+(n>=G?' on':''),'data-id':'gp'+p.id,'aria-label':'Train '+p.name+', '+n+' of '+G+' sets this week',on:{click:()=>startGym(p.name,p.moves.slice(0,4),p.id)}},ring(n/G,'gp'+p.id,'',''),el('i',{className:'ic',style:bg(p.pic)+(PICS[p.pic]?';background-size:cover;background-position:center':'')})),
     el('button',{type:'button',className:'hname',on:{click:()=>show('part',p.id)}},el('b',{textContent:p.name}),el('small',{textContent:n+' of '+G+' sets'+(l?' · '+ago(l):'')}),el('span',{className:'dots','aria-hidden':'true'},...[0,1,2,3,4,5,6].map(i=>el('i',{className:partSets(p,add(m,i))?'on':'',style:'--hue:var(--main)'})))))}
-const heroPic=(n,title,sub,extra)=>{const h=hero('workout',title,sub,extra);h.classList.add('tall');if(PICS[n])h.querySelector('.pic').style.cssText=bg(n);return h};
+const heroPic=(n,title,sub,extra)=>{const h=hero('workout',title,sub,extra);h.classList.add('tall');h.querySelector('.swap')?.remove();if(PICS[n])h.querySelector('.pic').style.cssText=bg(n);return h};
 function moveCard(x){const m=GY().moves[x],l=lastDay(x,add(today(),1)),b=bestOf(x,m);
   return fold('mv'+x,m.name,m.target,ph(m.pic),el('p',{textContent:m.how}),m.tip&&el('p',{className:'tipp',textContent:m.tip}),l&&el('p',{className:'soft',textContent:'Last time, '+ago(l)+': '+setsOf(l,x).map(s=>setTxt(m,s)).join(', ')+(m.kg&&b?'. Best about '+Math.round(b)+' kg for one.':'')}),btn('Only this one',()=>startGym(m.name,[x],'')))}
 function vGday(){const x=GY()&&GY().days.find(y=>y.id===arg);if(!x)return vWorkout();
@@ -78,7 +97,7 @@ function logSet(m,x,kg,n){const s=S.gym,d=s.d,w=S.work[d]=S.work[d]||{};w.id=s.i
 function stepper(l,v,by,f){const i=el('input',{type:'number',inputMode:'decimal',step:'any',min:0,value:v,'aria-label':l,on:{input:()=>f(Math.max(0,+i.value||0))}}),mv=k=>()=>{i.value=Math.max(0,Math.round((+i.value+k)*100)/100);f(+i.value);buzz(8)};
   return el('div',{className:'stepper'},el('small',{textContent:l}),el('div',{},el('button',{type:'button',textContent:'−','aria-label':'Less '+l,on:{click:mv(-by)}}),i,el('button',{type:'button',textContent:'+','aria-label':'More '+l,on:{click:mv(by)}})))}
 function gymRun(){const M=GY().moves,Q=GY().quotes;
-  if(gym.over){const o=gym.over,k=o.list.flatMap(x=>setsOf(o.d,x).map(s=>[M[x],s])),kg=k.reduce((a,[m,s])=>a+(m.kg&&unit(m)==='reps'?s[0]*s[1]:0),0);return[ring(1,'gymx','✓',''),el('h2',{textContent:o.name+', done'}),stat([k.length,'sets'],[Math.round(kg),'kg moved'],[Math.max(1,Math.round((Date.now()-o.t)/6e4)),'minutes']),o.best.length&&el('p',{textContent:'New best: '+o.best.join(', ')+'.'}),Q.length&&quote(Q[gym.q>=0?gym.q%Q.length:0]),el('p',{textContent:'Now eat. Chicken, rice, something green.'}),btn('Close',closeRun,'main')]}
+  if(gym.over){const o=gym.over,k=o.list.flatMap(x=>setsOf(o.d,x).map(s=>[M[x],s])),kg=k.reduce((a,[m,s])=>a+(m.kg&&unit(m)==='reps'?s[0]*s[1]:0),0);return[ring(1,'gymx','✓',''),el('h2',{textContent:o.name+', done'}),stat([k.length,'sets'],[Math.round(kg),'kg moved'],[Math.max(1,Math.round((Date.now()-o.t)/6e4)),'minutes']),o.best.length&&el('p',{textContent:'New best: '+o.best.join(', ')+'.'}),Q.length&&quote(Q[gym.q>=0?gym.q%Q.length:0]),el('h3',{textContent:'Now feed it'}),el('p',{textContent:protOf(o.d)>=protGoal()?'You already have your protein for today. Drink water and rest.':(protGoal()-protOf(o.d))+' g of protein to go today. Pick one of these.'}),protOf(o.d)<protGoal()&&el('div',{className:'cards eatnow'},...pickFor(true).map(r=>{const c=rcard(r);c.addEventListener('click',()=>{runOpen=false;gym=null;awake(false);render()});return c})),btn('Close',closeRun,'main')]}
   const s=S.gym;if(!s){return[el('h2',{textContent:'Nothing running'}),btn('Close',closeRun,'main')]}
   const x=s.list[s.i],m=M[x],done=setsOf(s.d,x),n=want(m),u=unit(m);
   if(gym.rest||gym.hold){const end=gym.rest||gym.hold,g=ring(1,'gymr','','','huge');g.querySelector('span').replaceChildren(el('b',{textContent:Math.max(0,Math.ceil((end-Date.now())/1000))}),el('small',{textContent:gym.rest?'rest':'hold'}));
@@ -93,6 +112,17 @@ function gymRun(){const M=GY().moves,Q=GY().quotes;
     fold('ghow','How to do it','',el('p',{textContent:m.how}),m.tip&&el('p',{textContent:m.tip})),
     el('div',{className:'btns'},done.length>0&&btn('Take back last set',()=>{done.pop();gym.kg=gym.n=null;save();render()}),btn('Skip this one',()=>{s.i++;gym.kg=gym.n=null;if(s.i>=s.list.length)gymDone();else save();render()}),btn('Close',closeRun)),].flat()}
 
+/* ---------- food feeds the training, training feeds the food ---------- */
+const setsToday=()=>Object.values((S.work[today()]||{}).sets||{}).reduce((a,x)=>a+x.length,0);
+const pickFor=after=>{const R=RC();if(!R.length)return[];const L=after?[...R].sort((a,b)=>b.protein-a.protein).slice(0,8):R.filter(r=>r.mins<=35&&r.ing.some(i=>/rice|pasta|spaghetti|wrap|oat|macaroni/i.test(i[2]))),n=L.length,i=((diff(today(),'2027-01-01')%n)+n)%n;return n?[...new Set([L[i],L[(i+1)%n]])]:[]};
+function fuel(where){if(!GY()||!RC().length)return null;const d=today(),G=protGoal(),p=protOf(d),n=setsToday(),t=worked(d),need=Math.max(0,G-p),both=nights(7).filter(x=>worked(x)&&protOf(x)>=G*.8).length;
+  const line=t?(need?'You trained today'+(n?', '+n+' sets':'')+'. '+need+' g of protein to go.':'Trained and fed. Now sleep, so your body can use it.'):need?'Nothing trained yet. Eat something with rice, pasta or a wrap one or two hours before you start.':'You\'ve eaten for it. Now use it.';
+  return el('div',{className:'card fuel'},el('h3',{textContent:'Fuel'}),el('p',{textContent:line}),
+    el('div',{className:'fbars'},...nights(7).map(x=>el('div',{'aria-label':nice(x)+': '+protOf(x)+' g protein'+(worked(x)?', trained':'')},el('span',{},el('i',{style:'height:'+Math.min(100,protOf(x)/G*100)+'%'})),el('u',{className:worked(x)?'on':''}),el('small',{textContent:'SMTWTFS'[toD(x).getDay()]})))),
+    el('small',{className:'soft',textContent:'The bar is protein. The dot is training. '+(both?both+(both===1?' day':' days')+' this week had both.':'Aim for days with both.')}),
+    need>0&&el('div',{className:'cards'},...pickFor(t).map(rcard)),
+    el('div',{className:'btns'},where==='food'?!t&&btn('Go and train',()=>show('workout'),'main'):need>0&&btn('See all the food',()=>show('food'))))}
+
 /* ---------- cooking ---------- */
 let cook=null, FF='All', HAVE=new Set(), EAT={};
 const RC=()=>S.pack&&S.pack.recipes||[], protGoal=()=>S.pack&&S.pack.food&&num(S.pack.food.protein)?S.pack.food.protein:110;
@@ -104,6 +134,7 @@ function rcard(r){return el('button',{type:'button',className:'pcard',on:{click:
 function vFood(){const F=S.pack&&S.pack.food,d=today(),f=S.food[d]||{ticks:{},note:''},R=RC(),p=protOf(d),G=protGoal();
   if(!F)return[hero('food','Food','Cooked at home, cooked well'),el('p',{textContent:'Your recipes come with your private file.'})];
   const out=[hero('food','Food','Cooked at home, cooked well',ring(p/G,'prot'+d,p+' g','of '+G+' g protein'))];
+  out.push(fuel('food'));
   if(R.length){const t=R[((diff(d,'2027-01-01')*5)%R.length+R.length)%R.length];
     out.push(el('h2',{textContent:'Tonight?'}),el('button',{type:'button',className:'pcard feat',on:{click:()=>show('recipe',t.id)}},el('span',{className:'ph',style:bg(t.pic)}),el('span',{className:'in'},el('b',{textContent:t.title}),el('small',{textContent:t.line}),el('small',{textContent:t.mins+' min · '+t.level+' · '+t.protein+' g protein'}))));
     const g=['All',...new Set(R.map(r=>r.group))];if(!g.includes(FF))FF='All';out.push(el('h2',{textContent:'All recipes'}),chips(g,FF,x=>{FF=x;render()}),el('div',{className:'cards'},...R.filter(r=>FF==='All'||r.group===FF).map(rcard)))}

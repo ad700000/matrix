@@ -10,7 +10,7 @@ function facesOn(){let s=document.getElementById('faces');if(!s){s=document.crea
 const TABS={today:['Today',5],habits:['Habits',19],workout:['Workout',6],food:['Food','food'],love:['Love',10],library:['Books',3],health:['Sleep',4],plan:['Tasks',18],mind:['Psychology','mind'],dream:['Dream life','dream'],more:['More',35]};
 const NAV=['today','habits','workout','food','love'];
 const PIC={lake:'Lake at sunset',moon:'Moon over a peak',statue:'Marble Hercules',gym:'Dumbbells',food:'Market',stars:'Two under the stars',chairs:'Two chairs at dusk',milky:'Milky Way',dusk:'Quiet water',books:'Library',suit:'Suit and watch'};
-const PICFOR={today:'lake',habits:'dusk',workout:'statue',food:'food',love:'stars',library:'books',health:'moon',more:'milky',plan:'books',mind:'milky',dream:'suit','s-mind':'statue','s-sleep':'moon','s-champ':'statue','s-man':'suit','s-love':'stars','s-build':'dusk','s-sales':'chairs','s-book':'books','s-full':'milky'};
+const PICFOR={today:'lake',habits:'dusk',workout:'gym',food:'food',love:'stars',library:'books',health:'moon',more:'milky',plan:'books',mind:'milky',dream:'suit','s-mind':'statue','s-sleep':'moon','s-champ':'statue','s-man':'suit','s-love':'stars','s-build':'dusk','s-sales':'chairs','s-book':'books','s-full':'milky'};
 const THEMES={'Teal and sunset':['#0b1a20','#4cc7bd','#f2a45c'],'Midnight':['#0c1024','#7fa8ff','#f4c16b'],'Gotham':['#111214','#d9b45a','#8fb7c9'],'Forest':['#0e1a14','#7fcf9a','#e8b765'],'Wine':['#1c0f16','#e88fa2','#f0bd7a'],'Morning':['#f4efe6','#0f766e','#b4531a']};
 const ui=()=>S.ui||(S.ui={});
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), hex=a=>'#'+a.map(v=>pad(Math.round(v).toString(16))).join('');
@@ -28,8 +28,14 @@ let PH=(()=>{try{const p=JSON.parse(localStorage.getItem('matrix_photos')||'{}')
 const goodPhoto=x=>typeof x==='string'&&/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(x);
 facesOn();
 function savePhotos(){try{localStorage.setItem('matrix_photos',JSON.stringify(PH));return true}catch(e){say('That picture is too big for your phone storage.');return false}}
-function picOf(k){const v=(ui().photos||{})[k];if(v==='own'&&goodPhoto(PH[k]))return PH[k];if(!PIC[v]&&PICS['h-'+k])return PICS['h-'+k];return 'h-'+(PIC[v]?v:PICFOR[k]||'lake')+'.webp'}
-function hero(k,title,sub,extra){return el('header',{className:'hero'+(extra?' tall':'')},el('div',{className:'pic',style:'background-image:url("'+picOf(k)+'")'}),el('div',{className:'heroin'},el('div',{},el('h1',{textContent:title}),sub&&el('p',{textContent:sub})),extra))}
+// Today follows the clock: morning, day, evening and night each have their own pictures.
+const partOf=(h=new Date().getHours())=>h<5?'night':h<11?'morning':h<17?'day':h<20?'evening':'night', SKY={morning:'lake',day:'lake',evening:'dusk',night:'moon'};
+const altsOf=k=>(S.pack&&S.pack.alts&&S.pack.alts[k]||[]).filter(n=>PICS[n]), ofDay=L=>L[((diff(today(),'2027-01-01')%L.length)+L.length)%L.length];
+function picOf(k){const v=(ui().photos||{})[k];if(v==='own'&&goodPhoto(PH[k]))return PH[k];if(str(v)&&v.startsWith('f:')&&PICS[v.slice(2)])return PICS[v.slice(2)];if(PIC[v])return 'h-'+v+'.webp';
+  if(k==='today'){const L=altsOf('today-'+partOf());return L.length?PICS[ofDay(L)]:'h-'+SKY[partOf()]+'.webp'}
+  if(v==='mix'){const L=[...(PICS['h-'+k]?['h-'+k]:[]),...altsOf(k)];if(L.length)return PICS[ofDay(L)]}
+  return PICS['h-'+k]||'h-'+(PICFOR[k]||'lake')+'.webp'}
+function hero(k,title,sub,extra){return el('header',{className:'hero'+(extra?' tall':'')},el('div',{className:'pic',style:'background-image:url("'+picOf(k)+'")'}),el('div',{className:'heroin'},el('div',{},el('h1',{textContent:title}),sub&&el('p',{textContent:sub})),extra),PICFOR[k]&&tab!=='pics'&&el('button',{type:'button',className:'swap',textContent:'Change picture',on:{click:()=>show('pics',k)}}))}
 
 /* ---------- motion ---------- */
 const calm=()=>!!ui().still||matchMedia('(prefers-reduced-motion:reduce)').matches, SEEN={};
@@ -174,13 +180,10 @@ function vDesign(){const u=ui(),c=Array.isArray(u.colors)&&u.colors.every(isHex)
   return[btn('Back',()=>history.back(),'back'),el('h1',{textContent:'Make it yours'}),el('p',{className:'soft',textContent:'Everything here changes straight away and stays on this phone.'}),
    el('h2',{textContent:'Colours'}),el('div',{className:'themes'},...Object.entries(THEMES).map(([n,t])=>el('button',{type:'button','aria-pressed':String(t.join()===c.join()),on:{click:()=>{u.colors=[...t];put()}}},el('span',{style:`background:linear-gradient(135deg,${t[0]} 50%,${t[1]} 50% 75%,${t[2]} 75%)`}),n))),
    el('div',{className:'grid3'},colour('Background',0),colour('Main',1),colour('Second',2)),
-   el('h2',{textContent:'Header pictures'}),...Object.keys(PICFOR).map(k=>el('details',{},el('summary',{textContent:TABS[k]?TABS[k][0]:'Shelf: '+SHELF.find(x=>'s-'+x[0]===k)[1]}),PICS['h-'+k]&&btn('The one from my file'+((u.photos||{})[k]?'':' (on now)'),()=>{if(u.photos)delete u.photos[k];save();render();say('Back to the picture from your file.')}),el('div',{className:'pics'},...Object.entries(PIC).map(([p,n])=>{const on=((u.photos||{})[k]||(PICS['h-'+k]?'':PICFOR[k]))===p;return el('button',{type:'button','aria-label':n,'aria-pressed':String(on),style:'background-image:url("h-'+p+'.webp")',on:{click:()=>{u.photos={...u.photos,[k]:p};save();render();say(n+'.')}}})})),btn('Use my own photo',()=>ownPhoto(k)))),
+   el('h2',{textContent:'Header pictures'}),el('p',{className:'soft',textContent:'Tap one to change it. The same button sits on every header.'}),el('div',{className:'pics names'},...Object.keys(PICFOR).map(k=>el('button',{type:'button',style:'background-image:url("'+picOf(k)+'")',on:{click:()=>show('pics',k)}},el('span',{textContent:picName(k)})))),
    el('h2',{textContent:'Bottom bar'}),el('div',{className:'card'},...nav.map((k,i)=>{const s=el('select',{on:{change:()=>{const n=[...nav],j=n.indexOf(s.value);if(j>=0)n[j]=n[i];n[i]=s.value;u.nav=n;save();buildNav();render()}}},...Object.keys(TABS).filter(x=>x!=='more').map(x=>el('option',{value:x,textContent:TABS[x][0]})));s.value=k;return el('label',{className:'field'},'Button '+(i+1),s)}),el('p',{className:'soft',textContent:'The last button is always More, so nothing gets lost.'})),
    el('h2',{textContent:'Small things'}),el('div',{className:'card'},el('label',{className:'field'},'What the app calls you',name),tick('Bigger text','big'),tick('No animations','still')),
    confirmBtn('look','Go back to the first look','Tap again to reset the look',()=>{S.ui={name:u.name};PH=PH.faces?{faces:PH.faces}:{};savePhotos();save();applyLook();buildNav();render()})]}
-function ownPhoto(k){const i=el('input',{type:'file',accept:'image/*'});i.addEventListener('change',()=>{const f=i.files[0];if(f)usePhoto(k,f)});i.click()}
-function usePhoto(k,f){const r=new FileReader();r.onerror=()=>say('That picture could not be opened.');r.onload=()=>{const m=new Image();m.onerror=()=>say('That picture could not be opened.');m.onload=()=>{const s=Math.min(1,1000/Math.max(m.width,m.height)),c=el('canvas',{width:Math.round(m.width*s),height:Math.round(m.height*s)});c.getContext('2d').drawImage(m,0,0,c.width,c.height);const old=PH[k];PH[k]=c.toDataURL('image/jpeg',.75);if(!savePhotos()){if(old)PH[k]=old;else delete PH[k];return}ui().photos={...ui().photos,[k]:'own'};save();render();say('Your photo is in place.')};m.src=r.result};r.readAsDataURL(f)}
-
 /* ---------- the full-screen timer and workout ---------- */
 let runOpen=false, runDone=null, gym=null, from=[50,80];
 addEventListener('pointerdown',e=>{from=[e.clientX/innerWidth*100,e.clientY/innerHeight*100]},{passive:true});
