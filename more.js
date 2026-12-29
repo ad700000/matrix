@@ -66,12 +66,12 @@ function vWorkout(){const d=today(),g=GY();
   out.push(fuel('gym'));
   out.push(el('h2',{textContent:'Train'}),el('div',{className:'cards'},...g.days.map(x=>el('button',{type:'button',className:'pcard short2',on:{click:()=>show('gday',x.id)}},el('span',{className:'ph',style:bg({push:'m-chest',pull:'m-back',frame:'m-biceps'}[x.id]||'g-pinch')}),el('span',{className:'in'},el('b',{textContent:x.name}),el('small',{textContent:(x===nx?'Next for you · ':'')+x.time}))))));
   out.push(el('h2',{textContent:'Body parts'}),el('p',{className:'soft',textContent:'The ring fills with your sets this week. Tap the picture to train it, or the name to see how.'}),el('div',{className:'card'},...g.parts.map(p=>partRow(p))));
-  out.push(fold('phys','Your stretches',S.physio.length?phn+' of '+S.physio.length+' today':'Add the ones from your physio',st),month(),measures(),
+  out.push(fold('phys','Your stretches',S.physio.length?phn+' of '+S.physio.length+' today':'Add the ones from your physio',st),month(),bests(),measures(),
     fold('gread','How to grow, from the videos you like',g.read.length+' short parts',...g.read.map((r,i)=>fold('gr'+i,r[0],'',...r.slice(1).join('\n').split(/\n+/).map(t=>el('p',{textContent:t}))))),el('p',{className:'soft',textContent:g.note}));
   return out}
 function partRow(p){const d=today(),m=monday(d),n=weekSets(p,m),G=goalOf(p),l=Object.keys(S.work).filter(x=>partSets(p,x)).sort().pop();
   return el('div',{className:'hrow'},el('button',{type:'button',className:'hbtn'+(n>=G?' on':''),'data-id':'gp'+p.id,'aria-label':'Train '+p.name+', '+n+' of '+G+' sets this week',on:{click:()=>startGym(p.name,p.moves.slice(0,4),p.id)}},ring(n/G,'gp'+p.id,'',''),el('i',{className:'ic',style:bg(p.pic)+(PICS[p.pic]?';background-size:cover;background-position:center':'')})),
-    el('button',{type:'button',className:'hname',on:{click:()=>show('part',p.id)}},el('b',{textContent:p.name}),el('small',{textContent:n+' of '+G+' sets'+(l?' · '+ago(l):'')}),el('span',{className:'dots','aria-hidden':'true'},...[0,1,2,3,4,5,6].map(i=>el('i',{className:partSets(p,add(m,i))?'on':'',style:'--hue:var(--main)'})))))}
+    el('button',{type:'button',className:'hname',on:{click:()=>show('part',p.id)}},el('b',{textContent:p.name}),el('small',{textContent:n+' of '+G+' sets · '+rested(p)}),el('span',{className:'dots','aria-hidden':'true'},...[0,1,2,3,4,5,6].map(i=>el('i',{className:partSets(p,add(m,i))?'on':'',style:'--hue:var(--main)'})))))}
 const heroPic=(n,title,sub,extra)=>{const h=hero('workout',title,sub,extra);h.classList.add('tall');h.querySelector('.swap')?.remove();if(PICS[n])h.querySelector('.pic').style.cssText=bg(n);return h};
 function moveCard(x){const m=GY().moves[x],l=lastDay(x,add(today(),1)),b=bestOf(x,m);
   return fold('mv'+x,m.name,m.target,ph(m.pic),el('p',{textContent:m.how}),m.tip&&el('p',{className:'tipp',textContent:m.tip}),l&&el('p',{className:'soft',textContent:'Last time, '+ago(l)+': '+setsOf(l,x).map(s=>setTxt(m,s)).join(', ')+(m.kg&&b?'. Best about '+Math.round(b)+' kg for one.':'')}),btn('Only this one',()=>startGym(m.name,[x],'')))}
@@ -110,7 +110,7 @@ function gymRun(){const M=GY().moves,Q=GY().quotes;
     !done.length&&warm(m,gym.kg)&&el('p',{textContent:warm(m,gym.kg)}),
     el('div',{className:'steppers'},m.kg&&stepper('Weight, kg',gym.kg,1,v=>gym.kg=v),stepper(u==='reps'?'Reps':u[0].toUpperCase()+u.slice(1),gym.n,u==='seconds'?5:1,v=>gym.n=v)),
     btn('Set done',()=>{if(!(gym.n>0))return say('How many did you do?');logSet(m,x,m.kg?gym.kg:0,gym.n);render()},'main wide'),u!=='reps'&&btn('Time it for me',()=>{gym.len=secs()+4;gym.hold=Date.now()+gym.len*1e3;gym.len=secs();render()},'wide'),
-    fold('ghow','How to do it','',el('p',{textContent:m.how}),m.tip&&el('p',{textContent:m.tip})),
+    fold('ghow','How to do it','',el('p',{textContent:m.how}),m.tip&&el('p',{textContent:m.tip}),moveNote(x)),S.mnote[x]&&el('p',{className:'soft',textContent:'Your note: '+S.mnote[x]}),
     el('div',{className:'btns'},done.length>0&&btn('Take back last set',()=>{done.pop();gym.kg=gym.n=null;save();render()}),btn('Skip this one',()=>{s.i++;gym.kg=gym.n=null;if(s.i>=s.list.length)gymDone();else save();render()}),btn('Close',closeRun)),].flat()}
 
 /* ---------- food feeds the training, training feeds the food ---------- */
@@ -127,7 +127,7 @@ function fuel(where){if(!GY()||!RC().length)return null;const d=today(),G=protGo
 /* ---------- cooking ---------- */
 let cook=null, FF='All', HAVE=new Set(), EAT={};
 const RC=()=>S.pack&&S.pack.recipes||[], protGoal=()=>S.pack&&S.pack.food&&num(S.pack.food.protein)?S.pack.food.protein:110;
-function eat(g,t){const d=today();(S.prot[d]=S.prot[d]||[]).push([t,g]);save();render();say(t+': '+g+' g of protein.')}
+function eat(g,t,k=0){const d=today();(S.prot[d]=S.prot[d]||[]).push([t,g,k]);save();render();say(t+': '+g+' g of protein'+(k?', '+k+' kcal':'')+'.')}
 const protOf=d=>(S.prot[d]||[]).reduce((a,x)=>a+x[1],0);
 const amount=(a,u)=>{if(a===null)return'';if(/^(g|ml|kg)$/.test(u))return String(Math.round(a/5)*5||Math.round(a));const w=Math.floor(a+.05),f=a-w;return(w||'')+(f>.62?'¾':f>.4?'½':f>.17?'¼':'')||'¼'};
 const ingTxt=(i,k)=>[i[0]===null?'':amount(i[0]*k,i[1]),i[1],i[2]].filter(Boolean).join(' ');
@@ -135,17 +135,16 @@ function rcard(r){return el('button',{type:'button',className:'pcard',on:{click:
 function vFood(){const F=S.pack&&S.pack.food,d=today(),f=S.food[d]||{ticks:{},note:''},R=RC(),p=protOf(d),G=protGoal();
   if(!F)return[hero('food','Food','Cooked at home, cooked well'),el('p',{textContent:'Your recipes come with your private file.'})];
   const out=[hero('food','Food','Cooked at home, cooked well',ring(p/G,'prot'+d,p+' g','of '+G+' g protein'))];
-  out.push(fuel('food'));
+  out.push(btn('Add what I ate',()=>show('ate'),'main wide'),stat([kcalOf(d),'kcal of '+kGoal()],[p+' g','protein of '+G],[(S.prot[d]||[]).length,'things eaten']),fuel('food'),week7());
   if(R.length){const t=R[((diff(d,'2027-01-01')*5)%R.length+R.length)%R.length];
     out.push(el('h2',{textContent:'Tonight?'}),el('button',{type:'button',className:'pcard feat',on:{click:()=>show('recipe',t.id)}},el('span',{className:'ph',style:bg(t.pic)}),el('span',{className:'in'},el('b',{textContent:t.title}),el('small',{textContent:t.line}),el('small',{textContent:t.mins+' min · '+t.level+' · '+t.protein+' g protein'}))));
     const g=['All',...new Set(R.map(r=>r.group))];if(!g.includes(FF))FF='All';out.push(el('h2',{textContent:'All recipes'}),chips(g,FF,x=>{FF=x;render()}),el('div',{className:'cards'},...R.filter(r=>FF==='All'||r.group===FF).map(rcard)))}
   const keep=()=>{S.food[d]=f;save()},note=el('textarea',{value:f.note,placeholder:'What did you eat, and how did you feel after?','aria-label':'Food note',on:{input:()=>{f.note=note.value;keep()}}}),nt=Object.keys(f.ticks).length,left=S.shop.filter(x=>!x.on).length;
-  out.push(fold('prot','Protein today',p+' of '+G+' g',el('div',{className:'chips'},...(F.quick||[]).map(([t,g])=>btn(t+' +'+g,()=>eat(g,t)))),...(S.prot[d]||[]).map((x,i)=>el('div',{className:'sugg'},el('span',{},x[0],el('small',{textContent:x[1]+' g'})),btn('Remove',()=>{S.prot[d].splice(i,1);save();render()}))),el('p',{className:'soft',textContent:'A guide for building muscle at your weight. Under it now and then is fine.'})),
-    fold('shop','Shopping list',S.shop.length?left+' to buy':'Empty',...shopList()),
+  out.push(fold('shop','Shopping list',S.shop.length?left+' to buy':'Empty',...shopList()),
     fold('plate','Today\'s plate',nt+' of '+F.ticks.length,...F.ticks.map(t=>check('fd'+t,t,'',!!f.ticks[t],v=>{if(v)f.ticks[t]=1;else delete f.ticks[t];S.food[d]=f})),note),
     (S.pack.basics||[]).length&&fold('basics','Cook like you know how',S.pack.basics.length+' rules that fix most food',...S.pack.basics.map(b=>el('p',{},el('b',{textContent:b[0]+'. '}),b[1]))),
-    fold('buy','What to buy','Good food from the market',el('p',{className:'soft',textContent:F.note}),...F.groups.map((g,i)=>fold('buy'+i,g.title,'',...g.items.map(x=>el('p',{},el('b',{textContent:x.name}),el('br'),x.why))))),fold('plates','Easy plates','',...F.plates.map(x=>el('p',{textContent:x}))));
-  return out}
+    fold('buy','What to buy','Good food from the market',el('p',{className:'soft',textContent:F.note}),...F.groups.map((g,i)=>fold('buy'+i,g.title,'',...g.items.map(x=>el('p',{},el('b',{textContent:x.name}),el('br'),x.why))))),fold('plates','Easy plates','',...F.plates.map(x=>el('p',{textContent:x}))),PL('diets').length&&fold('diets','Which way of eating?','The popular ones, and which is yours',...PL('diets').map(b=>el('p',{},el('b',{textContent:b[0]+'. '}),b[1]))));
+  return out.filter(Boolean)}
 function shopList(){const i=el('input',{placeholder:'Add something',maxLength:100,'aria-label':'Add to the list'}),put=()=>{if(!i.value.trim())return i.focus();S.shop.push({t:i.value.trim()});save();render()};i.addEventListener('keydown',e=>{if(e.key==='Enter')put()});
   return[...S.shop.map((x,k)=>check('sh'+k,x.t,'',!!x.on,v=>{x.on=v})),el('div',{className:'quick'},i,btn('Add',put)),S.shop.some(x=>x.on)&&btn('Clear what I bought',()=>{S.shop=S.shop.filter(x=>!x.on);save();render()})]}
 function vRecipe(){const r=RC().find(x=>x.id===arg);if(!r)return vFood();if(enter)HAVE=new Set();const n=EAT[r.id]||r.serves,k=n/r.serves,c=S.cook[r.id];
@@ -156,7 +155,7 @@ function vRecipe(){const r=RC().find(x=>x.id===arg);if(!r)return vFood();if(ente
     el('div',{className:'card'},...r.ing.map((x,i)=>check('ig'+i,ingTxt(x,k),'',HAVE.has(i),v=>{v?HAVE.add(i):HAVE.delete(i)}))),
     btn('Put the rest on my shopping list',()=>{const L=r.ing.filter((x,i)=>!HAVE.has(i)&&!/^salt/.test(x[2])).map(x=>ingTxt(x,k));for(const t of L)if(!S.shop.some(y=>y.t===t&&!y.on))S.shop.push({t});save();say(L.length+' things are on your list.')}),
     el('h2',{textContent:'How'}),el('ol',{className:'steps'},...r.steps.map(x=>el('li',{textContent:x}))),el('div',{className:'card you'},el('h3',{textContent:'Worth knowing'}),el('p',{textContent:r.tip})),
-    btn('I ate a plate of this',()=>eat(r.protein,r.title),'wide')]}
+    btn('I ate a plate of this',()=>eat(r.protein,r.title,r.kcal),'wide')]}
 const WORD={one:1,two:2,three:3,four:4,five:5,ten:10,fifteen:15,twenty:20};
 const timesIn=t=>[...new Set([...t.matchAll(/(\d+|one|two|three|four|five|ten|fifteen|twenty)(?: more)? (minute|hour)s?/gi)].map(m=>(+m[1]||WORD[m[1].toLowerCase()])*(m[2][0].toLowerCase()==='h'?60:1)))].filter(x=>x>0&&x<=240).slice(0,3);
 function cookRun(){const r=RC().find(x=>x.id===cook.id),N=r.steps.length;
