@@ -66,7 +66,7 @@ function vWorkout(){const d=today(),g=GY();
   out.push(fuel('gym'));
   out.push(el('h2',{textContent:'Train'}),el('div',{className:'cards'},...g.days.map(x=>el('button',{type:'button',className:'pcard short2',on:{click:()=>show('gday',x.id)}},el('span',{className:'ph',style:bg({push:'m-chest',pull:'m-back',frame:'m-biceps'}[x.id]||'g-pinch')}),el('span',{className:'in'},el('b',{textContent:x.name}),el('small',{textContent:(x===nx?'Next for you · ':'')+x.time}))))));
   out.push(el('h2',{textContent:'Body parts'}),el('p',{className:'soft',textContent:'The ring fills with your sets this week. Tap the picture to train it, or the name to see how.'}),el('div',{className:'card'},...g.parts.map(p=>partRow(p))));
-  out.push(fold('phys','Your stretches',S.physio.length?phn+' of '+S.physio.length+' today':'Add the ones from your physio',st),measures(),
+  out.push(fold('phys','Your stretches',S.physio.length?phn+' of '+S.physio.length+' today':'Add the ones from your physio',st),month(),measures(),
     fold('gread','How to grow, from the videos you like',g.read.length+' short parts',...g.read.map((r,i)=>fold('gr'+i,r[0],'',...r.slice(1).join('\n').split(/\n+/).map(t=>el('p',{textContent:t}))))),el('p',{className:'soft',textContent:g.note}));
   return out}
 function partRow(p){const d=today(),m=monday(d),n=weekSets(p,m),G=goalOf(p),l=Object.keys(S.work).filter(x=>partSets(p,x)).sort().pop();
@@ -106,7 +106,8 @@ function gymRun(){const M=GY().moves,Q=GY().quotes;
   const l=lastDay(x,s.d),L=l?setsOf(l,x):[],ref=done[done.length-1]||L[0];if(gym.kg==null)gym.kg=ref?ref[0]:m.kg?5:0;if(gym.n==null)gym.n=(L[done.length]||ref||[0,low(m)])[1];
   const secs=()=>gym.n*(u==='minutes'?60:1);
   return[el('p',{className:'soft top',textContent:s.name+' · '+(s.i+1)+' of '+s.list.length}),fill((s.i+done.length/n)/s.list.length,'gymf'),ph(m.pic,'big'),el('h2',{textContent:m.name}),el('p',{textContent:'Set '+(done.length+1)+' of '+n+' · '+m.target}),
-    el('p',{className:'soft',textContent:l?'Last time: '+L.map(q=>setTxt(m,q)).join(', ')+'. Beat one of them.':'First time, so start light. You should have two or three left at the end.'}),
+    el('p',{className:'soft',textContent:l?'Last time: '+L.map(q=>setTxt(m,q)).join(', ')+'. '+(topped(m,L)?'You reached the top every time, so add 1 or 2 kg today.':'Beat one of them.'):'First time, so start light. You should have two or three left at the end.'}),
+    !done.length&&warm(m,gym.kg)&&el('p',{textContent:warm(m,gym.kg)}),
     el('div',{className:'steppers'},m.kg&&stepper('Weight, kg',gym.kg,1,v=>gym.kg=v),stepper(u==='reps'?'Reps':u[0].toUpperCase()+u.slice(1),gym.n,u==='seconds'?5:1,v=>gym.n=v)),
     btn('Set done',()=>{if(!(gym.n>0))return say('How many did you do?');logSet(m,x,m.kg?gym.kg:0,gym.n);render()},'main wide'),u!=='reps'&&btn('Time it for me',()=>{gym.len=secs()+4;gym.hold=Date.now()+gym.len*1e3;gym.len=secs();render()},'wide'),
     fold('ghow','How to do it','',el('p',{textContent:m.how}),m.tip&&el('p',{textContent:m.tip})),
